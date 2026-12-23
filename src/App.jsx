@@ -11,6 +11,9 @@ const STORAGE_KEYS = {
   SETTINGS: 'ecocycle_settings'
 };
 
+let activeAccount = null;
+const favoritesKey = () => activeAccount ? STORAGE_KEYS.SAVED_CENTERS+":"+activeAccount : null;
+
 // Data Management Utilities
 const DataManager = {
   // User Management
@@ -64,7 +67,9 @@ const DataManager = {
   // Saved Centers
   getSavedCenters: () => {
     try {
-      const centers = localStorage.getItem(STORAGE_KEYS.SAVED_CENTERS);
+      const key=favoritesKey();
+      if(!key) return [];
+      const centers = localStorage.getItem(key);
       return centers ? JSON.parse(centers) : [];
     } catch (e) {
       console.error('Error loading saved centers:', e);
@@ -77,7 +82,8 @@ const DataManager = {
       const centers = DataManager.getSavedCenters();
       if (!centers.find(c => c.id === center.id)) {
         centers.push(center);
-        localStorage.setItem(STORAGE_KEYS.SAVED_CENTERS, JSON.stringify(centers));
+        const key=favoritesKey();
+        if(key) localStorage.setItem(key, JSON.stringify(centers));
       }
     } catch (e) {
       console.error('Error saving center:', e);
@@ -88,7 +94,8 @@ const DataManager = {
     try {
       const centers = DataManager.getSavedCenters();
       const filtered = centers.filter(c => c.id !== centerId);
-      localStorage.setItem(STORAGE_KEYS.SAVED_CENTERS, JSON.stringify(filtered));
+      const key=favoritesKey();
+      if(key) localStorage.setItem(key, JSON.stringify(filtered));
     } catch (e) {
       console.error('Error removing saved center:', e);
     }
@@ -367,7 +374,7 @@ function SplashScreen({ onNext }) {
           EcoCycle
         </div>
         <div style={{ fontSize: 14, color: "rgba(255,255,255,0.65)", marginTop: 6, letterSpacing: 2, textTransform: "uppercase", fontFamily: "Trebuchet MS" }}>
-          Recycle Today, Save Tomorrow
+          Recycle Today, Save Tomorrow · DEMO
         </div>
       </div>
 
@@ -394,8 +401,6 @@ function LoginScreen({ onLogin }) {
   const [email, setEmail] = useState("");
   const [pass, setPass] = useState("");
   const [loading, setLoading] = useState(false);
-  const [loadingG, setLoadingG] = useState(false);
-  const [showGoogleOptions, setShowGoogleOptions] = useState(false);
   const [error, setError] = useState("");
 
   const handleLogin = async () => {
@@ -435,11 +440,6 @@ function LoginScreen({ onLogin }) {
     }
   };
 
-  const handleGoogleLogin = () => {
-    setLoadingG(true);
-    setTimeout(() => { setLoadingG(false); onLogin({ name: "Guest User", username: "guest", points: 0 }); }, 1000);
-  };
-
   return (
     <div style={{ ...styles.screen, background: "#F0FAF2", display: "flex", flexDirection: "column" }}>
       <div style={{
@@ -450,7 +450,7 @@ function LoginScreen({ onLogin }) {
         boxShadow: "0 8px 32px rgba(45,198,83,0.3)",
       }}>
         <div style={{ fontSize: 42 }}>♻️</div>
-        <div style={{ color: COLORS.white, fontSize: 22, fontWeight: 800, fontFamily: "Georgia" }}>EcoCycle</div>
+        <div style={{ color: COLORS.white, fontSize: 22, fontWeight: 800, fontFamily: "Georgia" }}>EcoCycle · Demo</div>
       </div>
 
       <div style={{ flex: 1, padding: "24px 20px", display: "flex", flexDirection: "column", gap: 16, overflowY: "auto" }}>
@@ -475,12 +475,14 @@ function LoginScreen({ onLogin }) {
 
         {tab === "login" ? (
           <>
-            {['Email or Phone', 'Password'].map((ph, i) => (
+            {['Email', 'Password'].map((ph, i) => (
               <div key={i}>
                 <div style={{ fontSize: 12, color: COLORS.grey, marginBottom: 6, fontWeight: 600, letterSpacing: 0.5 }}>{ph.toUpperCase()}</div>
                 <input
                   placeholder={ph}
-                  type={i === 1 ? "password" : "text"}
+                  aria-label={ph}
+                  autoComplete={i === 1 ? "current-password" : "email"}
+                  type={i === 1 ? "password" : "email"}
                   value={i === 0 ? email : pass}
                   onChange={e => i === 0 ? setEmail(e.target.value) : setPass(e.target.value)}
                   style={{
@@ -493,7 +495,7 @@ function LoginScreen({ onLogin }) {
               </div>
             ))}
 
-            <button onClick={handleLogin} style={{
+            <button onClick={handleLogin} disabled={loading} style={{
               ...styles.btnGreen,
               opacity: loading ? 0.8 : 1,
               marginTop: 4,
@@ -501,43 +503,7 @@ function LoginScreen({ onLogin }) {
               {loading ? "Signing in..." : "Login"}
             </button>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <div style={{ flex: 1, height: 1, background: "#D0E8D5" }} />
-              <span style={{ color: COLORS.grey, fontSize: 13 }}>or</span>
-              <div style={{ flex: 1, height: 1, background: "#D0E8D5" }} />
-            </div>
-
-            <button onClick={() => setShowGoogleOptions(!showGoogleOptions)} style={{
-              ...styles.btnOutline,
-              display: "flex", alignItems: "center", justifyContent: "center", gap: 10,
-            }}>
-              <span style={{ fontSize: 18 }}>⊕</span>
-              Login with Google
-            </button>
-
-            {showGoogleOptions && (
-              <div style={{
-                background: "#E0EFE3", borderRadius: 14, padding: 12, border: "1.5px solid #D0E8D5",
-                display: "flex", flexDirection: "column", gap: 8,
-              }}>
-                <div style={{ fontSize: 12, color: COLORS.greenDark, fontWeight: 700 }}>◆ Google Sign-In Options:</div>
-                <button onClick={handleGoogleLogin} style={{
-                  ...styles.btnGreen, fontSize: 13, padding: "10px",
-                }}>
-                  ✓ Sign in with work account
-                </button>
-                <button onClick={handleGoogleLogin} style={{
-                  ...styles.btnGreen, fontSize: 13, padding: "10px",
-                }}>
-                  ✓ Sign in with personal account
-                </button>
-                <button onClick={handleGoogleLogin} style={{
-                  ...styles.btnGreen, fontSize: 13, padding: "10px",
-                }}>
-                  ✓ Continue with Google
-                </button>
-              </div>
-            )}
+            <div style={{textAlign:"center", color:COLORS.grey, fontSize:12}}>Email/password demo. Google sign-in is not connected.</div>
 
             <div style={{ textAlign: "center", color: COLORS.grey, fontSize: 13, marginTop: 4 }}>
               Don't have an account?{' '}
@@ -551,7 +517,9 @@ function LoginScreen({ onLogin }) {
                 <div style={{ fontSize: 12, color: COLORS.grey, marginBottom: 6, fontWeight: 600, letterSpacing: 0.5 }}>{ph.toUpperCase()}</div>
                 <input
                   placeholder={ph}
-                  type={ph === "Password" ? "password" : "text"}
+                  aria-label={ph}
+                  autoComplete={ph === "Password" ? "new-password" : ph === "Email" ? "email" : ph === "User ID" ? "username" : "name"}
+                  type={ph === "Password" ? "password" : ph === "Email" ? "email" : "text"}
                   value={ph === "Full Name" ? name : ph === "User ID" ? username : ph === "Email" ? email : pass}
                   onChange={e => {
                     if (ph === "Full Name") setName(e.target.value);
@@ -568,7 +536,7 @@ function LoginScreen({ onLogin }) {
               </div>
             ))}
 
-            <button onClick={handleSignup} style={{
+            <button onClick={handleSignup} disabled={loading} style={{
               ...styles.btnGreen,
               opacity: loading ? 0.8 : 1,
               marginTop: 10,
@@ -702,42 +670,25 @@ function DisposeScreen({ navigate, user, onSaveHistory }) {
   }));
 
   const handlePhotoUpload = async () => {
-    if (!selected) return;
-
+    if (selected === null || uploading) return;
     setUploading(true);
     try {
-      // Simulate photo upload process
-      await new Promise(resolve => setTimeout(resolve, 2000));
-
       const device = devices[selected];
-      
-      // Save to backend API
-      if (onSaveHistory) {
-        onSaveHistory(device.label, device.pts);
-      }
-
+      const result = onSaveHistory && await onSaveHistory(device.label, deviceCondition);
+      if (!result) throw new Error("Record could not be saved");
       setPhotoUploaded(true);
-      setTimeout(() => {
-        alert(`✅ Device verified successfully!\n\n📱 ${device.label}\n⭐ +${Math.round(device.pts * getDeviceConditionMultiplier())} points earned\n\nYour contribution helps reduce electronic waste and environmental impact.`);
-        navigate(SCREENS.HOME);
-      }, 1000);
+      alert(`Demo recycling recorded: ${device.label}. +${result.points} demo points. No physical device verification occurred.`);
+      navigate(SCREENS.HOME);
     } catch (error) {
-      console.error("Error uploading photo:", error);
-      alert('❌ Failed to upload photo. Please try again.');
+      alert("Could not record demo recycling. Please try again.");
     } finally {
       setUploading(false);
     }
   };
 
   const handlePickupRequest = () => {
-    if (!selected) return;
-
-    const device = devices[selected];
-    setPickupRequested(true);
-    setTimeout(() => {
-      alert(`🚛 Pickup requested!\n\n📱 ${device.label}\n📍 We'll collect from your location\n⏰ Estimated: 2-3 business days\n\nYou'll receive a confirmation call.`);
-      navigate(SCREENS.HOME);
-    }, 500);
+    if (selected === null) return;
+    navigate(SCREENS.PICKUP);
   };
 
   const getDeviceConditionMultiplier = () => {
@@ -852,7 +803,7 @@ function DisposeScreen({ navigate, user, onSaveHistory }) {
                       fontSize: 14
                     }}
                   >
-                    📸 Upload Photo
+                    Record Demo Recycling
                   </button>
                   <button
                     onClick={handlePickupRequest}
@@ -895,11 +846,11 @@ function DisposeScreen({ navigate, user, onSaveHistory }) {
             </div>
 
             <div style={{ color: COLORS.white, fontSize: 18, fontWeight: 600, marginBottom: 8 }}>
-              Upload Device Photo
+              Record Demo Recycling
             </div>
 
             <div style={{ color: COLORS.grey, fontSize: 14, marginBottom: 24, maxWidth: 300 }}>
-              Take a clear photo of your {selected !== null ? devices[selected].label.toLowerCase() : 'device'} for verification
+              Log a self-reported demo activity for your {selected !== null ? devices[selected].label.toLowerCase() : 'device'}. No photo will be uploaded or verified.
             </div>
 
             <button
@@ -913,7 +864,7 @@ function DisposeScreen({ navigate, user, onSaveHistory }) {
                 pointerEvents: uploading ? 'none' : 'auto'
               }}
             >
-              {uploading ? '📤 Uploading...' : '📸 Take Photo'}
+              {uploading ? 'Saving...' : 'Record Demo Activity'}
             </button>
 
             {photoUploaded && (
@@ -952,7 +903,7 @@ function NearbyScreen({ navigate }) {
 
       // Try to get user's location
       let lat = 28.6139, lng = 77.2090; // Default to Delhi
-      
+
       if ("geolocation" in navigator) {
         try {
           const position = await new Promise((resolve, reject) => {
@@ -966,14 +917,14 @@ function NearbyScreen({ navigate }) {
           setUserLocation({ lat, lng });
         } catch (err) {
           console.log("Location access denied, using default location");
-          setLocationError("Location access denied. Showing centers in order of rating.");
+          setLocationError("Location access unavailable. Showing sample locations.");
         }
       }
 
       // Fetch centers from API
       const response = await fetch(`/api/centers/nearby?lat=${lat}&lng=${lng}`);
       if (!response.ok) throw new Error("Failed to load centers");
-      
+
       const data = await response.json();
       setCenters(data);
     } catch (error) {
@@ -984,14 +935,8 @@ function NearbyScreen({ navigate }) {
     }
   };
 
-  const openGoogleMaps = (center) => {
-    if (userLocation) {
-      const mapsUrl = `https://www.google.com/maps/dir/${userLocation.lat},${userLocation.lng}/${center.lat},${center.lng}`;
-      window.open(mapsUrl, "_blank");
-    } else {
-      const mapsUrl = `https://www.google.com/maps/search/${encodeURIComponent(center.name)}/@${center.lat},${center.lng},15z`;
-      window.open(mapsUrl, "_blank");
-    }
+  const openGoogleMaps = () => {
+    alert("These are sample locations. Real directions are not enabled in this demo.");
   };
 
   const formatDistance = (distance) => {
@@ -1003,7 +948,7 @@ function NearbyScreen({ navigate }) {
   if (loading) {
     return (
       <div style={{ ...styles.screen, background: COLORS.bg, display: "flex", flexDirection: "column" }}>
-        <ScreenHeader title="Nearby Centers" subtitle="Finding collection points..." onBack={() => navigate(SCREENS.HOME)} />
+        <ScreenHeader title="Sample Centers" subtitle="Loading illustrative locations..." onBack={() => navigate(SCREENS.HOME)} />
         <div style={{
           flex: 1,
           display: "flex",
@@ -1029,8 +974,8 @@ function NearbyScreen({ navigate }) {
   return (
     <div style={{ ...styles.screen, background: COLORS.bg, display: "flex", flexDirection: "column" }}>
       <ScreenHeader
-        title="Nearby Centers"
-        subtitle={locationError ? "Showing all centers" : `${centers.length} centers found near you`}
+        title="Sample Centers"
+        subtitle="Illustrative locations only — not verified recycling facilities"
         onBack={() => navigate(SCREENS.HOME)}
       />
 
@@ -1044,7 +989,7 @@ function NearbyScreen({ navigate }) {
           color: COLORS.warning,
           fontSize: 14
         }}>
-          ⚠️ Location access denied. Showing centers in order of rating.
+          ⚠️ Location access unavailable. Showing sample locations.
           <button
             onClick={loadNearbyCenters}
             style={{
@@ -1161,7 +1106,7 @@ function NearbyScreen({ navigate }) {
 }
 
 function PickupScreen({ navigate, user }) {
-  const [addr, setAddr] = useState("123 Main Street, City");
+  const [addr, setAddr] = useState("");
   const [slot, setSlot] = useState("10:00 AM - 12:00 PM");
   const [confirmed, setConfirmed] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -1209,7 +1154,7 @@ function PickupScreen({ navigate, user }) {
 
   return (
     <div style={{ ...styles.screen, background: COLORS.bg, display: "flex", flexDirection: "column" }}>
-      <ScreenHeader title="Request Pickup" subtitle="Schedule home collection" onBack={() => navigate(SCREENS.HOME)} />
+      <ScreenHeader title="Request Pickup" subtitle="Demo request — use a fictional address" onBack={() => navigate(SCREENS.HOME)} />
 
       <div style={{ flex: 1, padding: "16px", overflowY: "auto", paddingBottom: 80 }}>
         {!confirmed ? (
@@ -1259,7 +1204,7 @@ function PickupScreen({ navigate, user }) {
             </div>
 
             <button onClick={handleConfirm} disabled={loading} style={{ ...styles.btnGreen, opacity: loading ? 0.7 : 1 }}>
-              {loading ? "Scheduling..." : "🚚 Confirm Pickup"}
+              {loading ? "Scheduling..." : "Save Demo Request"}
             </button>
           </div>
         ) : (
@@ -1270,9 +1215,9 @@ function PickupScreen({ navigate, user }) {
               borderRadius: 24, padding: "24px 28px", width: "100%",
             }}>
               <div style={{ color: COLORS.green, fontSize: 22, fontWeight: 800, marginBottom: 8, fontFamily: "Georgia" }}>
-                Pickup Confirmed! ✅
+                Demo Request Recorded ✅
               </div>
-              <div style={{ color: COLORS.offWhite, fontSize: 14, marginBottom: 16 }}>Your pickup has been scheduled</div>
+              <div style={{ color: COLORS.offWhite, fontSize: 14, marginBottom: 16 }}>Demo request saved. No real collection is booked.</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {[
                   { label: "Address", val: addr },
@@ -1296,7 +1241,7 @@ function PickupScreen({ navigate, user }) {
   );
 }
 
-function RewardsScreen({ navigate, user }) {
+function RewardsScreen({ navigate, user, onBalance }) {
   const [tab, setTab] = useState("points");
   const [redeemed, setRedeemed] = useState({});
   const [loading, setLoading] = useState(false);
@@ -1318,6 +1263,7 @@ function RewardsScreen({ navigate, user }) {
       if (rewardsRes.ok) {
         const rewardsData = await rewardsRes.json();
         setRewards(rewardsData);
+        setRedeemed(Object.fromEntries((rewardsData.redeemedIds || []).map(id => [id,true])));
       }
 
       // Load coupons
@@ -1372,10 +1318,12 @@ function RewardsScreen({ navigate, user }) {
       // Update rewards
       setRewards({
         ...rewards,
-        availablePoints: rewards.availablePoints - coupon.pts
+        availablePoints: result.balance,
+        totalPoints: result.balance
       });
 
-      alert(`✅ Coupon redeemed successfully!\n\n🎫 ${coupon.brand} ${coupon.discount}\n⭐ ${coupon.pts} points used\n\nCoupon code: ${result.couponCode}\n\nValid for 30 days`);
+      onBalance?.(result.balance);
+      alert(`Demo reward redeemed: ${result.couponCode}. Not valid at any merchant.`);
     } catch (error) {
       console.error("Error redeeming coupon:", error);
       alert("❌ Failed to redeem coupon. Please try again.");
@@ -1386,7 +1334,7 @@ function RewardsScreen({ navigate, user }) {
 
   return (
     <div style={{ ...styles.screen, background: COLORS.bg, display: "flex", flexDirection: "column" }}>
-      <ScreenHeader title="Rewards" subtitle="Your recycling achievements" onBack={() => navigate(SCREENS.HOME)} />
+      <ScreenHeader title="Demo Rewards" subtitle="Illustrative points and rewards only" onBack={() => navigate(SCREENS.HOME)} />
 
       {/* Points Summary */}
       <div style={{
@@ -1790,7 +1738,7 @@ function ScreenHeader({ title, subtitle, onBack }) {
       borderBottom: "1px solid rgba(255,255,255,0.06)",
       display: "flex", alignItems: "center", gap: 14,
     }}>
-      <button onClick={onBack} style={{
+      <button aria-label="Back" onClick={onBack} style={{
         background: "rgba(255,255,255,0.08)", border: "none", borderRadius: 10,
         width: 36, height: 36, cursor: "pointer", color: COLORS.white, fontSize: 18, flexShrink: 0,
       }}>←</button>
@@ -1808,7 +1756,7 @@ function Label({ children }) {
 
 function BottomNav({ current, navigate, isDesktopSidebar }) {
   const items = [
-    { icon: "♻️", label: "Home",    screen: SCREENS.HOME    },
+    { icon: "🏠", label: "Home",    screen: SCREENS.HOME    },
     { icon: "♻️", label: "Dispose", screen: SCREENS.DISPOSE },
     { icon: "📍", label: "Centers", screen: SCREENS.NEARBY  },
     { icon: "🎁", label: "Rewards", screen: SCREENS.REWARDS },
@@ -1827,6 +1775,7 @@ function BottomNav({ current, navigate, isDesktopSidebar }) {
         {items.map(it => (
           <button
             key={it.screen}
+            aria-current={current === it.screen ? "page" : undefined}
             onClick={() => navigate(it.screen)}
             style={{
               background: current === it.screen ? "rgba(45, 198, 83, 0.15)" : "transparent",
@@ -1861,7 +1810,7 @@ function BottomNav({ current, navigate, isDesktopSidebar }) {
       display: "flex", padding: "8px 0 10px", zIndex: 100,
     }}>
       {items.map(it => (
-        <button key={it.screen} onClick={() => navigate(it.screen)} style={{
+        <button key={it.screen} aria-current={current === it.screen ? "page" : undefined} onClick={() => navigate(it.screen)} style={{
           flex: 1, background: "none", border: "none", cursor: "pointer",
           display: "flex", flexDirection: "column", alignItems: "center", gap: 3, padding: "4px 0",
         }}>
@@ -1913,13 +1862,20 @@ export default function App() {
   useEffect(() => {
     const initializeApp = async () => {
       try {
-        // Load user data
-        const savedUser = DataManager.getUser();
-        if (savedUser) {
-          setUser(savedUser);
+        localStorage.removeItem(STORAGE_KEYS.USER);
+        localStorage.removeItem(STORAGE_KEYS.HISTORY);
+        localStorage.removeItem(STORAGE_KEYS.REWARDS);
+        localStorage.removeItem(STORAGE_KEYS.SAVED_CENTERS);
+        const session = await fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" });
+        if (session.ok) {
+          const currentUser = await session.json();
+          activeAccount=currentUser.id;
+          setUser(currentUser);
           setScreen(SCREENS.HOME);
-        } else {
+        } else if (session.status === 401) {
           setScreen(SCREENS.LOGIN);
+        } else {
+          throw new Error("Server unavailable");
         }
 
         // Update greeting
@@ -1946,7 +1902,8 @@ export default function App() {
 
   const handleLogin = (loggedInUser) => {
     try {
-      DataManager.saveUser(loggedInUser);
+      localStorage.removeItem(STORAGE_KEYS.USER);
+      activeAccount=loggedInUser.id;
       setUser(loggedInUser);
       setScreen(SCREENS.HOME);
       setError(null);
@@ -1955,36 +1912,23 @@ export default function App() {
     }
   };
 
-  const handleRegister = (newUser) => {
+  const handleLogout = async () => {
     try {
-      const userWithId = {
-        ...newUser,
-        id: Date.now().toString(),
-        joinedAt: new Date().toISOString(),
-        totalPoints: 0,
-        itemsRecycled: 0
-      };
-      DataManager.saveUser(userWithId);
-      setUser(userWithId);
-      setScreen(SCREENS.HOME);
-      setError(null);
-    } catch (err) {
-      setError('Failed to create account');
-    }
-  };
-
-  const handleLogout = () => {
-    try {
-      DataManager.saveUser(null);
+      await fetchJson("/api/auth/logout",{method:"POST"});
+      localStorage.removeItem(STORAGE_KEYS.USER);
+      localStorage.removeItem(STORAGE_KEYS.HISTORY);
+      localStorage.removeItem(STORAGE_KEYS.REWARDS);
+      localStorage.removeItem(STORAGE_KEYS.SAVED_CENTERS);
+      activeAccount=null;
       setUser(null);
       setScreen(SCREENS.LOGIN);
       setError(null);
     } catch (err) {
-      setError('Failed to logout');
+      alert("Could not securely sign out. Check your connection and try again.");
     }
   };
 
-  const saveHistory = async (item, points) => {
+  const saveHistory = async (item, condition) => {
     if (!user?.id) return null;
 
     try {
@@ -1995,7 +1939,7 @@ export default function App() {
         body: JSON.stringify({
           userId: user.id,
           item: item,
-          points: points
+          condition
         })
       });
 
@@ -2006,16 +1950,14 @@ export default function App() {
       // Update user stats locally
       const updatedUser = {
         ...user,
-        points: (user.points || 0) + points,
+        points: savedItem.balance,
         itemsRecycled: (user.itemsRecycled || 0) + 1
       };
       setUser(updatedUser);
-      DataManager.saveUser(updatedUser);
 
       return savedItem;
     } catch (err) {
       console.error('Error saving history:', err);
-      setError('Failed to save recycling record');
       return null;
     }
   };
@@ -2090,10 +2032,11 @@ export default function App() {
     );
   }
 
-  const showNav = ![SCREENS.SPLASH, SCREENS.LOGIN].includes(screen);
+  const showNav = !!user && ![SCREENS.SPLASH, SCREENS.LOGIN].includes(screen);
   const isDesktopView = responsiveScreen?.isDesktop || false;
 
   const renderScreen = () => {
+    if(!user && ![SCREENS.LOGIN, SCREENS.SPLASH].includes(screen)) return <LoginScreen onLogin={handleLogin} />;
     switch (screen) {
       case SCREENS.SPLASH:        return <SplashScreen onNext={() => setScreen(user ? SCREENS.HOME : SCREENS.LOGIN)} />;
       case SCREENS.LOGIN:         return <LoginScreen onLogin={handleLogin} />;
@@ -2101,7 +2044,7 @@ export default function App() {
       case SCREENS.DISPOSE:       return <DisposeScreen navigate={setScreen} user={user} onSaveHistory={saveHistory} />;
       case SCREENS.NEARBY:        return <NearbyScreen navigate={setScreen} />;
       case SCREENS.PICKUP:        return <PickupScreen navigate={setScreen} user={user} />;
-      case SCREENS.REWARDS:       return <RewardsScreen navigate={setScreen} user={user} />;
+      case SCREENS.REWARDS:       return <RewardsScreen navigate={setScreen} user={user} onBalance={points => setUser(current => current ? {...current,points} : current)} />;
       case SCREENS.PROFILE:       return <ProfileScreen navigate={setScreen} user={user} onLogout={handleLogout} />;
       case SCREENS.SAVED_CENTERS: return <SavedCentersScreen navigate={setScreen} />;
       case SCREENS.HISTORY:       return <HistoryScreen navigate={setScreen} user={user} />;
@@ -2141,7 +2084,7 @@ export default function App() {
         alignItems: isDesktopView ? "stretch" : "center",
         justifyContent: "center",
         fontFamily: "'Trebuchet MS', sans-serif",
-        padding: isDesktopView ? "0" : "12px",
+        padding: isDesktopView || responsiveScreen?.isMobile ? "0" : "12px",
         width: "100%",
       }}>
         {/* Desktop View - Sidebar + Full App */}
@@ -2153,8 +2096,9 @@ export default function App() {
             background: "#050F15",
           }}>
             {/* Sidebar Navigation */}
-            <div style={{
-              width: "240px",
+            {showNav && <aside aria-label="EcoCycle navigation" style={{
+              width: "260px",
+              flexShrink: 0,
               background: COLORS.bg,
               borderRight: "1px solid rgba(45,198,83,0.2)",
               padding: "20px",
@@ -2174,8 +2118,9 @@ export default function App() {
                 ♻️ EcoCycle
               </div>
 
+              <small style={{color:COLORS.grey,textAlign:"center",letterSpacing:1}}>EDUCATION DEMO</small>
               <BottomNav current={screen} navigate={setScreen} isDesktopSidebar={true} />
-            </div>
+            </aside>}
 
             {/* Main Content Area */}
             <div style={{
@@ -2184,10 +2129,14 @@ export default function App() {
               flexDirection: "column",
               overflow: "hidden",
               background: COLORS.bg,
+              alignItems: showNav ? "stretch" : "center",
+              justifyContent: showNav ? "flex-start" : "center",
             }}>
               <div style={{
                 flex: 1,
                 width: "100%",
+                maxWidth: showNav ? "1440px" : "620px",
+                margin: "0 auto",
                 height: "100%",
                 overflow: "hidden",
                 background: COLORS.bg,
@@ -2219,7 +2168,7 @@ export default function App() {
                     color: "#0B1E2D",
                     fontSize: 12,
                     fontWeight: 800,
-                  }}>LIVE</div>
+                  }}>DEMO</div>
                   <span style={{ color: COLORS.grey, fontSize: 13 }}>EcoCycle App</span>
                 </div>
               )}
@@ -2227,8 +2176,8 @@ export default function App() {
 
             {/* Device Frame - Responsive */}
             <div style={{
-              width: responsiveScreen?.isMobile ? "100vw" : responsiveScreen?.isTablet ? "min(95vw, 500px)" : "100%",
-              height: responsiveScreen?.isMobile ? "100vh" : responsiveScreen?.isTablet ? "85vh" : "100%",
+              width: responsiveScreen?.isMobile ? "100%" : responsiveScreen?.isTablet ? "min(95vw, 500px)" : "100%",
+              height: responsiveScreen?.isMobile ? "100dvh" : responsiveScreen?.isTablet ? "85vh" : "100%",
               background: "#000",
               borderRadius: responsiveScreen?.isMobile ? "0" : responsiveScreen?.isTablet ? "32px" : "48px",
               padding: responsiveScreen?.isMobile ? "0" : responsiveScreen?.isTablet ? "12px 8px" : "14px 8px",
@@ -2238,21 +2187,6 @@ export default function App() {
               maxWidth: "500px",
               margin: "0 auto",
             }}>
-              {/* Notch/Camera Cutout - Only for mobile/tablet */}
-              {!isDesktopView && (
-                <div style={{
-                  position: "absolute",
-                  top: responsiveScreen?.isMobile ? "0" : "12px",
-                  left: "50%",
-                  transform: "translateX(-50%)",
-                  width: responsiveScreen?.isMobile ? "100%" : 100,
-                  height: responsiveScreen?.isMobile ? "28px" : 22,
-                  background: "#000",
-                  borderRadius: responsiveScreen?.isMobile ? "0 0 20px 20px" : 12,
-                  zIndex: 200,
-                }}/>
-              )}
-
               {/* Screen Content */}
               <div style={{
                 width: "100%",
